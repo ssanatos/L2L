@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>삼단논법 JSON ↔ Lean 변환기</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+:root{
+  --bg:#eef1f4; --panel:#ffffff; --ink:#1b2430; --muted:#5d6a7a; --line:#d5dbe3;
+  --accent:#2f4b8a; --accent-ink:#ffffff; --ok:#1f7a4d; --warn:#9a5b00; --err:#b3261e;
+  --code-bg:#121a24; --code-ink:#d8e1ec;
+}
+@media (prefers-color-scheme: dark){
+  :root{--bg:#10151c; --panel:#18202a; --ink:#e4eaf1; --muted:#93a1b3; --line:#2b3644;
+    --accent:#7d9be0; --accent-ink:#0b1220; --ok:#5ec796; --warn:#e0a24a; --err:#ff8a80;
+    --code-bg:#0b1016; --code-ink:#d8e1ec;}
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:400 16px/1.65 "Noto Sans KR",system-ui,sans-serif;padding:28px 16px 64px}
+main{max-width:980px;margin:0 auto}
+h1{font-size:1.5rem;margin:0 0 4px;font-weight:700;letter-spacing:-.01em}
+.sub{color:var(--muted);margin:0 0 22px;max-width:62ch}
+.drop{display:block;border:2px dashed var(--line);border-radius:10px;background:var(--panel);padding:34px 20px;text-align:center;cursor:pointer;transition:border-color .15s,background .15s}
+.drop:hover,.drop.over{border-color:var(--accent)}
+.drop.over{background:color-mix(in srgb,var(--accent) 8%,var(--panel))}
+.drop strong{font-weight:700}
+.drop small{display:block;color:var(--muted);margin-top:4px}
+.drop:focus-within{outline:3px solid var(--accent);outline-offset:2px}
+input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
+.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:18px 0 6px}
+.bar .grow{flex:1}
+button{font:500 .95rem "Noto Sans KR",sans-serif;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:8px 14px;border-radius:7px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;margin-top:14px;overflow:hidden}
+.card header{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--line)}
+.card header h2{font-size:1rem;margin:0;font-weight:700;word-break:break-all}
+.stats{color:var(--muted);font-size:.875rem;flex:1;min-width:200px}
+.stats b{color:var(--ink);font-weight:500}
+.stats .sorry{color:var(--warn)}
+.err{color:var(--err);padding:14px 16px;margin:0}
+.tag{font-size:.75rem;font-weight:500;padding:1px 8px;border-radius:99px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.notes{border-bottom:1px solid var(--line);padding:8px 16px;font-size:.875rem;color:var(--muted)}
+.notes summary{cursor:pointer;color:var(--ink)}
+.notes ul{margin:8px 0 2px;padding-left:20px}
+.notes li{margin:3px 0}
+.notes code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.8rem;color:var(--ink)}
+pre{margin:0;background:var(--code-bg);color:var(--code-ink);font:400 .8125rem/1.6 "JetBrains Mono",ui-monospace,monospace;padding:14px 16px;max-height:420px;overflow:auto;white-space:pre}
+.empty{color:var(--muted);text-align:center;padding:26px 0 0}
+.rules{margin-top:26px;color:var(--muted);font-size:.9rem}
+.rules summary{cursor:pointer;color:var(--ink);font-weight:500}
+.rules table{border-collapse:collapse;margin-top:10px;width:100%}
+.rules td,.rules th{border-bottom:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+.rules code{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.82rem}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <h1>삼단논법 JSON ↔ Lean 변환기</h1>
+  <p class="sub">명제 JSON(.json)을 올리면 Lean 4 코드(.lean)로, 명제논리 정리가 담긴 Lean 파일(.lean)을 올리면 게시판 JSON으로 바꿔 줍니다. 확장자로 방향을 자동 판별하며, 파일은 브라우저 안에서만 처리되고 어디에도 전송되지 않습니다.</p>
+
+  <label class="drop" id="drop">
+    <input type="file" id="file" accept=".json,.lean,application/json" multiple>
+    <strong>.json 또는 .lean 파일을 끌어다 놓거나 눌러서 선택</strong>
+    <small>.json → .lean, .lean → .json 으로 변환됩니다 · 여러 파일을 한 번에 올릴 수 있습니다</small>
+  </label>
+
+  <div class="bar" id="bar" hidden>
+    <span class="grow" id="summary"></span>
+    <button id="clear">목록 지우기</button>
+    <button class="primary" id="dlAll">모두 다운로드</button>
+  </div>
+
+  <div id="results"></div>
+  <p class="empty" id="empty">아직 올린 파일이 없습니다.</p>
+
+  <details class="rules">
+    <summary>변환 규칙 (JSON → Lean)</summary>
+    <table>
+      <tr><th>JSON</th><th>Lean</th></tr>
+      <tr><td>개체 L 은 R</td><td><code>«R» «@L»</code></td></tr>
+      <tr><td>모든 L 은 R</td><td><code>∀ x : Obj, «L» x → «R» x</code></td></tr>
+      <tr><td>부정(<code>polarity: neg</code>)</td><td><code>¬</code></td></tr>
+      <tr><td>어떤 L 은 R</td><td><code>∃ x : Obj, «L» x ∧ «R» x</code></td></tr>
+      <tr><td>조건 행(<code>cond</code>)</td><td><code>(A) → (B)</code></td></tr>
+      <tr><td>선언 행(<code>disj</code>)</td><td><code>(A) ∨ (B)</code> — 같은 주어의 모든/어떤 선언은 <code>∀ x, L x → (R1 x ∨ R2 x)</code>, <code>∃ x, L x ∧ (R1 x ∨ R2 x)</code></td></tr>
+      <tr><td>관계(<code>rel</code>, 동사)</td><td><code>«동사» «@L» «@R»</code></td></tr>
+      <tr><td>사실 그룹</td><td><code>axiom fact_NNN</code></td></tr>
+      <tr><td>논증 그룹</td><td><code>theorem gNNN</code> — 전제 → 전제 → 결론. 구조 패턴으로 증명되지 않으면 <code>sorry</code></td></tr>
+      <tr><td>귀납 그룹</td><td><code>def claim_NNN : Prop</code> — 증거와 평가는 주석으로</td></tr>
+    </table>
+    <p>지원하는 증명 패턴: 전칭 삼단논법(대전제 적용), 전칭 사슬, 대우, 후건 부정(P→¬R, R ⊢ ¬P 포함), 특칭 삼단논법(모든 A는 B, 어떤 A는 C ⇒ 어떤 B는 C), 전건 긍정, 후건 부정. 원문(<code>src</code>)과 변환 방식(<code>conv</code>)은 각 항목 주석에 남기며, 조건절이 '어떤'으로 시작하면 대용어가 결속되지 않는다는 주의를 달아 둡니다. 개체는 <code>«@…»</code>, 술어(집합)는 <code>«…»</code>로 구분합니다.</p>
+  </details>
+
+  <details class="rules">
+    <summary>변환 규칙 (Lean → JSON)</summary>
+    <table>
+      <tr><th>Lean</th><th>JSON</th></tr>
+      <tr><td>명제 변수 <code>P : Prop</code></td><td>개체 행 <code>P 은(는) 성립한다</code> (식별자는 단어로 분리, 원래 이름은 <code>src</code>에 보존)</td></tr>
+      <tr><td><code>모형.필드</code></td><td>개체 = 모형, 술어 = 필드</td></tr>
+      <tr><td><code>¬P</code></td><td><code>polarity: neg</code></td></tr>
+      <tr><td>가정 <code>P → Q</code>, <code>P</code> ⊢ <code>Q</code></td><td>3행 논증 그룹 「전건긍정」: 조건 행 / 전건 / 결론</td></tr>
+      <tr><td>가정 <code>P → ¬Q</code>, <code>Q</code> ⊢ <code>¬P</code> (또는 <code>P → Q</code>, <code>¬Q</code> ⊢ <code>¬P</code>)</td><td>3행 논증 그룹 「후건부정」</td></tr>
+      <tr><td>가정이 3개 이상인 사슬</td><td>단계별 그룹 여러 개 — 앞 단계의 결론이 다음 단계의 「중간 도출」 전제</td></tr>
+      <tr><td>가정 없는 <code>A ∧ ¬B …</code> (반례 모형)</td><td>연언의 각 항을 <code>사실</code> 그룹으로</td></tr>
+    </table>
+    <p>정리의 가정과 결론만 읽고 <code>by</code> 뒤의 증명은 읽지 않으므로, 임의의 Lean 코드가 아니라 위와 같은 명제논리 정리만 변환됩니다. 건너뛰는 경우: 실수 연산(ℝ), 구조체 변수·정의 호출, <code>False</code> 결론, <code>¬(A→B)</code>·<code>¬(∧)</code>·<code>∧</code> 결론, 3항 이상 선언, 중첩 조건·연언이 든 가정. 건너뛴 정리와 이유는 결과 카드의 목록에 표시됩니다.</p>
+  </details>
+</main>
+
+<script>
+"use strict";
+
+/* ---------- 변환 로직 ---------- */
+const esc = s => String(s).replace(/»/g, "›").replace(/«/g, "‹").replace(/\n/g, " ").trim();
+const cm  = s => String(s ?? "").replace(/-\//g, "- /").replace(/\/-/g, "/ -").replace(/\n/g, " ");
+const eq  = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+function clauseProp(c) {
+  const L = String(c.wordLeft ?? "").trim(), R = String(c.wordRight ?? "").trim();
+  if (!L || !R) return null;
+  const neg = c.polarity === "neg";
+  if (c.kind === "rel") return ["rel", String(c.verb || "관계").trim(), L, R, neg];
+  if (c.quant === "모든") return ["all", L, R, neg];
+  if (c.quant === "어떤") return ["some", L, R, neg];
+  return ["atom", R, L, neg];            // 개체 L 은 술어 R 을 만족
+}
+
+function rowProp(r) {
+  const cs = (r.clauses || []).map(clauseProp);
+  if (!cs.length || cs.some(x => x === null)) return null;
+  if (r.form === "cond" && cs.length === 2) return ["cond", cs[0], cs[1]];
+  if (r.form === "disj" && cs.length === 2) {
+    const [a, b] = cs;
+    // 같은 주어를 가진 모든/어떤 선언은 술어끼리 묶는다: 모든 L 은 R1 이거나 R2
+    if ((a[0] === "all" || a[0] === "some") && a[0] === b[0] && a[1] === b[1] && !a[3] && !b[3])
+      return [a[0] === "all" ? "alld" : "somed", a[1], a[2], b[2]];
+    return ["disj", a, b];
+  }
+  return cs.length === 1 ? cs[0] : null;
+}
+
+function collect(p, preds, inds, rels) {
+  switch (p[0]) {
+    case "atom": preds.add(p[1]); inds.add(p[2]); break;
+    case "all": case "some": preds.add(p[1]); preds.add(p[2]); break;
+    case "alld": case "somed": preds.add(p[1]); preds.add(p[2]); preds.add(p[3]); break;
+    case "rel":  rels.add(p[1]);  inds.add(p[2]); inds.add(p[3]); break;
+    case "cond": case "disj": collect(p[1], preds, inds, rels); collect(p[2], preds, inds, rels); break;
+  }
+}
+
+function makeRenderer(preds) {
+  const relName = v => preds.has(v) ? v + "(관계)" : v;   // 술어와 이름이 겹치면 구분
+  const render = p => {
+    const n = neg => neg ? "¬ " : "";
+    switch (p[0]) {
+      case "atom": return `${n(p[3])}«${esc(p[1])}» «@${esc(p[2])}»`;
+      case "all":  return `∀ x : Obj, «${esc(p[1])}» x → ${n(p[3])}«${esc(p[2])}» x`;
+      case "rel":  return `${n(p[4])}«${esc(relName(p[1]))}» «@${esc(p[2])}» «@${esc(p[3])}»`;
+      case "some": return `∃ x : Obj, «${esc(p[1])}» x ∧ ${n(p[3])}«${esc(p[2])}» x`;
+      case "alld": return `∀ x : Obj, «${esc(p[1])}» x → («${esc(p[2])}» x ∨ «${esc(p[3])}» x)`;
+      case "somed": return `∃ x : Obj, «${esc(p[1])}» x ∧ («${esc(p[2])}» x ∨ «${esc(p[3])}» x)`;
+      case "cond": return `(${render(p[1])}) → (${render(p[2])})`;
+      case "disj": return `(${render(p[1])}) ∨ (${render(p[2])})`;
+    }
+  };
+  return { render, relName };
+}
+
+function flip(p) {
+  if (p[0] === "atom" && !p[3]) return ["atom", p[1], p[2], true];
+  if (p[0] === "rel" && !p[4])  return ["rel", p[1], p[2], p[3], true];
+  return null;
+}
+
+const isNeg = p => p[0] === "atom" ? p[3] : p[0] === "rel" ? p[4] : false;
+function unflip(p) {   // ¬R -> R  (원자·관계만)
+  if (p[0] === "atom" && p[3]) return ["atom", p[1], p[2], false];
+  if (p[0] === "rel" && p[4])  return ["rel", p[1], p[2], p[3], false];
+  return null;
+}
+
+function prove(p1, p2, c) {
+  for (const [a, b, swap] of [[p1, p2, false], [p2, p1, true]]) {
+    const ha = swap ? "h2" : "h1", hb = swap ? "h1" : "h2";
+    if (a[0] === "all") {
+      const [, A, B, n] = a;
+      if (b[0] === "atom" && b[1] === A && !b[3] && eq(c, ["atom", B, b[2], n]))
+        return `${ha} _ ${hb}`;                                   // 대전제 적용
+      if (b[0] === "all" && !n && b[1] === B && eq(c, ["all", A, b[2], b[3]]))
+        return `fun x hx => ${hb} x (${ha} x hx)`;                // 전칭 사슬
+      if (!n && b[0] === "atom" && b[1] === B && b[3] && eq(c, ["atom", A, b[2], true]))
+        return `fun hA => ${hb} (${ha} _ hA)`;                    // 대우
+      if (n && b[0] === "atom" && b[1] === B && !b[3] && eq(c, ["atom", A, b[2], true]))
+        return `fun hA => ${ha} _ hA ${hb}`;
+      // 특칭 삼단논법: 모든 A 는 B, 어떤 A 는 C  ⊢  어떤 B 는 C
+      if (!n && b[0] === "some" && b[1] === A && eq(c, ["some", B, b[2], b[3]]))
+        return `match ${hb} with | ⟨x, hx1, hx2⟩ => ⟨x, ${ha} x hx1, hx2⟩`;
+    }
+    if (a[0] === "cond") {
+      const P = a[1], Q = a[2];
+      if (eq(b, P) && eq(c, Q)) return `${ha} ${hb}`;             // 전건 긍정
+      const nq = flip(Q), np = flip(P);
+      if (nq && np && eq(b, nq) && eq(c, np))
+        return `fun hp => ${hb} (${ha} hp)`;                      // 후건 부정
+      const uq = isNeg(Q) ? unflip(Q) : null;                     // P → ¬R, R ⊢ ¬P
+      if (uq && np && eq(b, uq) && eq(c, np))
+        return `fun hp => ${ha} hp ${hb}`;
+    }
+  }
+  return null;
+}
+
+function convert(d, moduleName) {
+  if (!d || !Array.isArray(d.groups)) throw new Error("groups 배열이 없습니다. 삼단논법 게시판 명제 JSON이 맞는지 확인하세요.");
+  const preds = new Set(), inds = new Set(), rels = new Set();
+  const items = d.groups.map((g, i) => {
+    const props = (g.rows || []).map(rowProp);
+    props.forEach(p => p && collect(p, preds, inds, rels));
+    return { i: i + 1, g, props };
+  });
+  const { render, relName } = makeRenderer(preds);
+  const st = { fact: 0, thm: 0, sorry: 0, claim: 0, skipped: 0, anaph: 0 };
+  const ns = esc(moduleName);
+  const out = [];
+  out.push(`/-! # ${cm(moduleName)}
+출처: ${cm(d.source ?? "")}
+형식: type=${cm(d.type ?? "")}, version=${cm(d.version ?? "")}
+
+규약
+- \`Obj\` : 모든 개체·집합을 담는 논의 영역
+- \`«X»\` : 술어(집합) X,  \`«@X»\` : 개체 X
+- \`개체 L 은 R\` → \`«R» «@L»\`,  \`모든 L 은 R\` → \`∀ x, «L» x → «R» x\`,  부정 → \`¬\`
+- 증명이 \`sorry\` 인 정리는 형식 논증이 안 맞아 중간 다리 명제가 필요한 곳 -/
+`);
+  out.push("set_option autoImplicit false\n");
+  out.push(`namespace «${ns}»\n`);
+  out.push("axiom Obj : Type\n");
+  if (preds.size) { out.push("-- 술어(집합)"); preds.forEach(k => out.push(`axiom «${esc(k)}» : Obj → Prop`)); out.push(""); }
+  if (inds.size)  { out.push("-- 개체");        inds.forEach(k => out.push(`axiom «@${esc(k)}» : Obj`)); out.push(""); }
+  if (rels.size)  { out.push("-- 관계");        rels.forEach(k => out.push(`axiom «${esc(relName(k))}» : Obj → Obj → Prop`)); out.push(""); }
+
+  for (const { i, g, props } of items) {
+    const id = String(i).padStart(3, "0");
+    const chap = cm(g.chapter);
+    let head = `/-- [${id}] ` + (chap.startsWith(cm(g.kind)) ? chap : `${cm(g.kind)} · ${chap}`);
+    if (g.link) head += `\n  (link: ${cm(g.linkReason ?? "")})`;
+    const srcs = Array.isArray(g.src) ? g.src : (g.src ? [g.src] : []);
+    if (srcs.length === 1) head += `\n  원문: ${cm(srcs[0])}`;
+    else if (srcs.length) head += `\n  근거:\n` + srcs.map(s => `  - ${cm(s)}`).join("\n");
+    if (g.conv) head += `\n  변환: ${cm(g.conv)}`;
+    const c0 = ((g.rows || [])[0] || {});
+    if (c0.form === "cond" && c0.clauses && c0.clauses.length === 2 && c0.clauses[0].quant === "어떤" && c0.clauses[1].quant === "개체") {
+      head += `\n  주의: 조건절의 '어떤'과 결과절의 대용어(그것·그 등)는 변수로 결속되지 않고 별개의 개체로 변환됨`;
+      st.anaph++;
+    }
+    const full = props.length === 3 && props.every(p => p);
+
+    if (g.mode === "induct" && g.induct) {
+      const ind = g.induct;
+      const ev = (ind.evidence || []).map(e =>
+        `  - [${e.dir}] ${cm(e.text)} (src=${cm(e.src)}, design=${e.design}, rob=${e.rob}, lr=${e.lr})`).join("\n");
+      head += `\n  귀납 평가: total=${ind.total}, bg=${ind.bg}, stated=${ind.stated}, test=${ind.test}, base=${ind.base}`
+            + `\n  대립 가설: ${cm(ind.alt)}\n  증거:\n${ev}\n-/`;
+      out.push(head);
+      const concl = props[2];
+      if (concl) { out.push(`def claim_${id} : Prop := ${render(concl)}\n`); st.claim++; }
+      else { out.push("-- (결론 칸이 비어 있어 변환 생략)\n"); st.skipped++; }
+      continue;
+    }
+
+    head += " -/";
+    if (full) {
+      const [p1, p2, c] = props;
+      out.push(head);
+      const stmt = `(${render(p1)}) →\n    (${render(p2)}) →\n    (${render(c)})`;
+      const pf = prove(p1, p2, c);
+      if (pf) { out.push(`theorem g${id} :\n    ${stmt} :=\n  fun h1 h2 => ${pf}\n`); st.thm++; }
+      else {
+        out.push(`-- 형식 패턴으로 증명되지 않음: 전체 논증을 잇는 중간 다리 명제가 필요\ntheorem g${id} :\n    ${stmt} := by\n  sorry\n`);
+        st.sorry++;
+      }
+    } else if (props[0] && !props[1] && !props[2]) {
+      out.push(head);
+      out.push(`axiom fact_${id} : ${render(props[0])}\n`); st.fact++;
+    } else {
+      out.push(head + "\n-- (일부 칸이 비어 있어 변환 생략)\n"); st.skipped++;
+    }
+  }
+  out.push(`end «${ns}»\n`);
+  return { text: out.join("\n"), stats: st, total: d.groups.length };
+}
+
+/* ---------- Lean → JSON ---------- */
+class Unsupported extends Error {}
+
+const isLowerStr = s => s.length > 0 && s === s.toLowerCase() && s !== s.toUpperCase();
+const isUpperCh  = c => c === c.toUpperCase() && c !== c.toLowerCase();
+
+function words(ident) {
+  const parts = ident.replace(/_/g, " ").replace(/([a-z0-9])([A-Z])/g, "$1 $2").split(/\s+/).filter(Boolean);
+  return parts.map(p => (isLowerStr(p) || (isUpperCh(p[0]) && isLowerStr(p.slice(1)))) ? p.toLowerCase() : p).join(" ");
+}
+function atomLR(name) {
+  if (name.includes(".")) {                 // 모형.필드 → 개체 = 모형, 술어 = 필드
+    const i = name.indexOf(".");
+    return [words(name.slice(0, i)), words(name.slice(i + 1))];
+  }
+  return [words(name), "성립한다"];          // 명제 변수 P → "P 은(는) 성립한다"
+}
+const mkClause = (kind, quant, L, R, neg) => ({
+  kind, quant, wordLeft: L, subjNeg: "pos", wordRight: R, polarity: neg ? "neg" : "pos",
+  rel: "bigger", vjosa: "eul", verb: "", count: "", mods: { subj: [], right: [] } });
+const lClause   = lit => { const [L, R] = atomLR(lit[1]); return mkClause("prop", "개체", L, R, lit[2]); };
+const rowSimple = lit => ({ form: "simple", clauses: [lClause(lit)] });
+const rowCond   = (a, b) => ({ form: "cond", clauses: [lClause(a), lClause(b)] });
+const rowEmpty  = () => ({ form: "simple", clauses: [mkClause("class", "모든", "", "", false)] });
+
+function tokenize(s) {
+  const re = /\s*(¬|∧|∨|→|\(|\)|[A-Za-z_][A-Za-z0-9_.']*|\S)/y;
+  s = s.trim();
+  const t = []; let pos = 0;
+  while (pos < s.length) {
+    re.lastIndex = pos;
+    const m = re.exec(s);
+    if (!m) break;
+    t.push(m[1]); pos = re.lastIndex;
+    while (pos < s.length && /\s/.test(s[pos])) pos++;
+  }
+  return t;
+}
+
+class ExprParser {
+  constructor(toks) { this.t = toks; this.i = 0; }
+  peek() { return this.i < this.t.length ? this.t[this.i] : null; }
+  eat(x) {
+    const v = this.peek();
+    if (v === null || (x !== undefined && v !== x)) throw new Unsupported("식 구문 해석 실패");
+    this.i++; return v;
+  }
+  imp()  { const a = this.orr();  if (this.peek() === "→") { this.eat(); return ["imp", a, this.imp()]; } return a; }
+  orr()  { const a = this.andd(); if (this.peek() === "∨") { this.eat(); return ["or", a, this.orr()]; } return a; }
+  andd() { const a = this.nott(); if (this.peek() === "∧") { this.eat(); return ["and", a, this.andd()]; } return a; }
+  nott() {
+    if (this.peek() === "¬") {
+      this.eat(); const x = this.nott();
+      return x[0] === "lit" ? ["lit", x[1], !x[2]] : ["not", x];
+    }
+    if (this.peek() === "(") { this.eat("("); const x = this.imp(); this.eat(")"); return x; }
+    const v = this.eat();
+    if (!/^[A-Za-z_]/.test(v)) throw new Unsupported(`지원하지 않는 기호 '${v}' (산술·비교·구조체 등)`);
+    if (v === "True" || v === "False") return ["const", v];
+    return ["lit", v, false];
+  }
+}
+function parseExpr(s) {
+  const p = new ExprParser(tokenize(s));
+  const e = p.imp();
+  if (p.peek() !== null) throw new Unsupported("정의 호출(함수 적용)이 들어 있어 펼쳐야 함 — 변환하지 않음");
+  return e;
+}
+function show(e) {
+  switch (e[0]) {
+    case "lit":   return (e[2] ? "¬ " : "") + e[1];
+    case "const": return e[1];
+    case "not":   return "¬(" + show(e[1]) + ")";
+    default: return `(${show(e[1])} ${{ imp: "→", and: "∧", or: "∨" }[e[0]]} ${show(e[2])})`;
+  }
+}
+const flat = (e, kind) => e[0] === kind ? flat(e[1], kind).concat(flat(e[2], kind)) : [e];
+
+function splitBinders(body) {
+  const binders = []; let i = 0; const n = body.length;
+  while (i < n) {
+    const c = body[i];
+    if (/\s/.test(c)) i++;
+    else if (c === "(") {
+      let d = 0, j = i;
+      while (j < n) { d += (body[j] === "(") - (body[j] === ")"); j++; if (d === 0) break; }
+      binders.push(body.slice(i + 1, j - 1)); i = j;
+    } else if (c === ":") return [binders, body.slice(i + 1).trim()];
+    else throw new Unsupported("선언부 해석 실패");
+  }
+  throw new Unsupported("결론(: …)을 찾지 못함");
+}
+
+function docBefore(text, pos) {
+  const pre = text.slice(0, pos).trimEnd();
+  let d;
+  if (pre.endsWith("-/")) {
+    d = pre.slice(pre.lastIndexOf("/-")).replace(/^\/-[!-]?|-\/$/g, "").trim();
+  } else {
+    const lines = [];
+    for (const ln of pre.split("\n").reverse()) {
+      if (ln.trim().startsWith("--")) lines.unshift(ln.trim().replace(/^-+/, "").trim());
+      else break;
+    }
+    d = lines.join(" ");
+  }
+  d = d.replace(/\s+/g, " ");
+  return d.length > 420 ? d.slice(0, 420) + "…" : d;
+}
+
+function parseLeanFile(raw) {
+  const text = raw.replace(/\r\n/g, "\n");
+  const vars_ = [];
+  for (const m of text.matchAll(/^variable\b([\s\S]*?)(?=\n\s*\n)/gm))
+    for (const g of m[1].matchAll(/\(([^():]+):\s*Prop\s*\)/g)) vars_.push(...g[1].trim().split(/\s+/));
+  const thms = [];
+  for (const m of text.matchAll(/^theorem\s+(\w+)\s*([\s\S]*?):=\s*by/gm))
+    thms.push({ name: m[1], body: m[2], doc: docBefore(text, m.index) });
+  return { vars_, thms };
+}
+
+const comp = l => ["lit", l[1], !l[2]];
+const litKey = l => l[1] + "|" + (l[2] ? 1 : 0);
+
+function analyse(vars_, t) {
+  const [binders, goalS] = splitBinders(t.body);
+  const atoms = new Set(vars_), hyps = [];
+  for (const b of binders) {
+    const k = b.indexOf(":");
+    const names = (k < 0 ? b : b.slice(0, k)).trim().split(/\s+/).filter(Boolean);
+    const typ = (k < 0 ? "" : b.slice(k + 1)).replace(/\s+/g, " ").trim();
+    if (typ === "Prop") { names.forEach(n => atoms.add(n)); continue; }
+    if (["ℝ", "ℕ", "ℤ"].includes(typ)) throw new Unsupported(`실수·수 변수(${typ}) 사용 — 명제 형식이 아님`);
+    if (names.length !== 1) throw new Unsupported("가정 선언 해석 실패");
+    if (/^[A-Za-z_]\w*$/.test(typ) && !atoms.has(typ))
+      throw new Unsupported(`구조체 변수(${names[0]} : ${typ}) 사용 — 필드 값에 대한 증명은 변환하지 않음`);
+    hyps.push([names[0], parseExpr(typ), typ]);
+  }
+  const goal = parseExpr(goalS.replace(/\s+/g, " "));
+  return { atoms, hyps, goal };
+}
+
+function whyNot(hyps, goal) {
+  if (goal[0] === "const") return `결론이 ${goal[1]} (모순) — 게시판 행으로 표현 불가`;
+  if (goal[0] === "and") return "결론이 연언(∧) — 가정에서 도출하는 연언 도입은 3행 형식에 안 맞음";
+  if (goal[0] === "or" && flat(goal, "or").length > 2) return "결론이 3항 선언(∨) — 선언 행은 2절까지";
+  if (["not", "imp", "or"].includes(goal[0])) return `결론이 복합식 ${show(goal)} — 지원하지 않음`;
+  for (const [n, h] of hyps)
+    if (h[0] === "imp" && (h[1][0] !== "lit" || h[2][0] !== "lit"))
+      return `가정 ${n} 이(가) 중첩 조건·연언·선언 포함 (${show(h)}) — 조건 행은 원자→원자만`;
+  return "가정만으로는 전건긍정·후건부정 단계로 결론을 도출하지 못함";
+}
+
+/** 전건긍정/후건부정을 반복 적용해 goal 을 도출. 실패 null, 가정 그대로면 []. */
+function derive(hyps, goal) {
+  const facts = new Map(), rules = [];
+  for (const [n, h, typ] of hyps) {
+    if (h[0] === "lit") facts.set(litKey(h), ["hyp", n, typ]);
+    else if (h[0] === "imp" && h[1][0] === "lit" && h[2][0] === "lit") rules.push([n, h[1], h[2], typ]);
+  }
+  const steps = [];
+  let changed = true;
+  while (changed && !facts.has(litKey(goal))) {
+    changed = false;
+    for (const [n, A, B, typ] of rules) {
+      const cand = [];
+      if (facts.has(litKey(A))) cand.push(["MP", A, B, B]);                       // 전건긍정
+      if (!A[2] && facts.has(litKey(comp(B)))) cand.push(["MT", A, B, comp(A)]);  // 후건부정 (¬¬ 도입 없이)
+      for (const [kind, A_, B_, res] of cand) {
+        if (facts.has(litKey(res))) continue;
+        const prem = kind === "MT" ? comp(B_) : A_;
+        steps.push({ kind, rule: [n, A_, B_, typ], fact: prem, result: res });
+        facts.set(litKey(res), ["derived", steps.length - 1, null]);
+        changed = true;
+      }
+    }
+  }
+  if (!facts.has(litKey(goal))) return null;
+  if (facts.get(litKey(goal))[0] === "hyp") return [];
+  const need = new Set(), stack = [litKey(goal)];
+  while (stack.length) {
+    const src = facts.get(stack.pop());
+    if (src[0] === "derived" && !need.has(src[1])) { need.add(src[1]); stack.push(litKey(steps[src[1]].fact)); }
+  }
+  return { steps: [...need].sort((a, b) => a - b).map(i => [i, steps[i]]), facts };
+}
+
+function leanGroups(fname, t, vars_) {
+  const { hyps, goal } = analyse(vars_, t);
+  const name = t.name, doc = t.doc;
+  const note = `Lean: theorem ${name} (${fname})` + (doc ? ` — ${doc}` : "");
+
+  if (!hyps.length && (goal[0] === "lit" || goal[0] === "and")) {       // 가정 없는 연언 = 반례 모형 사실
+    const parts = flat(goal, "and");
+    if (parts.every(p => p[0] === "lit"))
+      return parts.map(p => ({
+        chapter: `사실 · 반례 모형 · ${name}`, kind: "사실", mode: "deduct",
+        rows: [rowSimple(p), rowEmpty(), rowEmpty()], src: `${show(p)}  [${note}]`, conv: "Lean 변환" }));
+  }
+  if (goal[0] !== "lit") throw new Unsupported(whyNot(hyps, goal));
+  const res = derive(hyps, goal);
+  if (res === null) throw new Unsupported(whyNot(hyps, goal));
+  if (Array.isArray(res)) throw new Unsupported("결론이 가정 그대로 — 도출 단계 없음");
+  const { steps, facts } = res, total = steps.length;
+  const order = new Map(steps.map(([i], k) => [i, k + 1]));
+  const label = lit => {
+    const s = facts.get(litKey(lit));
+    return s && s[0] === "hyp" ? `${s[1]} : ${s[2]}` : `(중간 도출) ${(lit[2] ? "¬ " : "") + lit[1]}`;
+  };
+  return steps.map(([i, s]) => {
+    const [n, A, B, typ] = s.rule;
+    const kindKo = s.kind === "MP" ? "전건긍정" : "후건부정";
+    return {
+      chapter: `논증 · ${kindKo} · ${name}` + (total > 1 ? ` (${order.get(i)}/${total})` : ""),
+      kind: "논증", mode: "deduct",
+      rows: [rowCond(A, B), rowSimple(s.fact), rowSimple(s.result)],
+      src: [`${n} : ${typ}`, label(s.fact), `(도출) ${show(s.result)}`, note],
+      conv: "Lean 변환" };
+  });
+}
+
+function convertLean(raw, fname) {
+  const { vars_, thms } = parseLeanFile(raw);
+  const groups = [], rows = [];
+  for (const t of thms) {
+    try { const g = leanGroups(fname, t, vars_); groups.push(...g); rows.push([t.name, true, `그룹 ${g.length}개`]); }
+    catch (e) { if (e instanceof Unsupported) rows.push([t.name, false, e.message]); else throw e; }
+  }
+  const ok = rows.filter(r => r[1]).length;
+  return {
+    doc: { type: "삼단논법-게시판", version: 4,
+           source: `${fname} · Lean 4 정리 → 명제 JSON 변환 (정리 ${thms.length}개 중 ${ok}개 변환)`, groups },
+    rows, total: thms.length, ok };
+}
+
+/* ---------- 화면 ---------- */
+const $ = id => document.getElementById(id);
+const results = [];   // { dir, src, name, text, mime, stats, notes, error }
+
+const stemOf   = fn => fn.replace(/\.(json|lean)$/i, "");
+const baseName = fn => stemOf(fn).replace(/_명제$/, "");
+
+function download(name, text, mime) {
+  const url = URL.createObjectURL(new Blob([text], { type: (mime || "text/plain") + ";charset=utf-8" }));
+  const a = document.createElement("a");
+  a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function handleFiles(files) {
+  for (const f of files) {
+    const ext = ((f.name.match(/\.(json|lean)$/i) || [])[1] || "").toLowerCase();
+    try {
+      if (!ext) throw new Error("지원하지 않는 형식입니다 (.json 또는 .lean 만 가능)");
+      const raw = await f.text();
+      if (ext === "json") {
+        const mod = baseName(f.name);
+        const r = convert(JSON.parse(raw), mod);
+        results.push({ dir: "json2lean", src: f.name, name: mod + ".lean", mime: "text/plain", text: r.text, stats: r.stats, total: r.total });
+      } else {
+        const r = convertLean(raw, f.name);
+        const skipped = r.rows.filter(x => !x[1]);
+        if (!r.doc.groups.length) {
+          results.push({ dir: "lean2json", src: f.name, error: r.total
+            ? "게시판 형식으로 변환할 수 있는 정리가 없습니다." : "theorem 선언을 찾지 못했습니다.", notes: skipped });
+        } else {
+          results.push({ dir: "lean2json", src: f.name, name: stemOf(f.name) + "_명제.json", mime: "application/json",
+            text: JSON.stringify(r.doc, null, 2), total: r.total, ok: r.ok, groups: r.doc.groups.length, notes: skipped });
+        }
+      }
+    } catch (e) {
+      results.push({ dir: ext === "lean" ? "lean2json" : "json2lean", src: f.name, error: e.message });
+    }
+  }
+  render();
+}
+
+function statsHtml(r) {
+  if (r.dir === "lean2json")
+    return `정리 <b>${r.total}</b> · 변환 <b>${r.ok}</b>` + (r.notes.length ? ` · <span class="sorry">건너뜀 <b>${r.notes.length}</b></span>` : "") + ` · 그룹 <b>${r.groups}</b>`;
+  const s = r.stats;
+  return `그룹 <b>${r.total}</b> · 사실 <b>${s.fact}</b> · 정리 <b>${s.thm}</b>`
+    + (s.sorry ? ` · <span class="sorry">sorry <b>${s.sorry}</b></span>` : "")
+    + ` · 귀납 <b>${s.claim}</b>` + (s.skipped ? ` · 생략 <b>${s.skipped}</b>` : "")
+    + (s.anaph ? ` · <span class="sorry">결속 주의 <b>${s.anaph}</b></span>` : "");
+}
+
+function notesBlock(notes) {
+  const d = document.createElement("details"); d.className = "notes";
+  const s = document.createElement("summary"); s.textContent = `변환하지 않은 정리 ${notes.length}개`; d.appendChild(s);
+  const ul = document.createElement("ul");
+  for (const [name, , why] of notes) {
+    const li = document.createElement("li");
+    const c = document.createElement("code"); c.textContent = name;
+    li.append(c, " — " + why); ul.appendChild(li);
+  }
+  d.appendChild(ul); return d;
+}
+
+function render() {
+  const box = $("results");
+  box.textContent = "";
+  results.forEach(r => {
+    const card = document.createElement("section");
+    card.className = "card";
+    const head = document.createElement("header");
+    const h = document.createElement("h2"); h.textContent = r.src; head.appendChild(h);
+    const tag = document.createElement("span"); tag.className = "tag";
+    tag.textContent = r.dir === "lean2json" ? "Lean → JSON" : "JSON → Lean"; head.appendChild(tag);
+    if (r.error) {
+      card.appendChild(head);
+      const p = document.createElement("p"); p.className = "err";
+      p.textContent = "변환하지 못했습니다: " + r.error; card.appendChild(p);
+      if (r.notes && r.notes.length) card.appendChild(notesBlock(r.notes));
+    } else {
+      const st = document.createElement("div"); st.className = "stats"; st.innerHTML = statsHtml(r);
+      head.appendChild(st);
+      const b = document.createElement("button"); b.textContent = "복사";
+      b.onclick = async () => { try { await navigator.clipboard.writeText(r.text); b.textContent = "복사됨"; setTimeout(() => b.textContent = "복사", 1200); } catch { b.textContent = "복사 실패"; } };
+      const d = document.createElement("button"); d.className = "primary"; d.textContent = r.name + " 다운로드";
+      d.onclick = () => download(r.name, r.text, r.mime);
+      head.append(b, d); card.appendChild(head);
+      if (r.notes && r.notes.length) card.appendChild(notesBlock(r.notes));
+      const pre = document.createElement("pre"); pre.tabIndex = 0;
+      const lines = r.text.split("\n"), LIM = 600;
+      pre.textContent = lines.length > LIM
+        ? lines.slice(0, LIM).join("\n") + `\n\n… 미리보기는 앞 ${LIM}줄만 보여 줍니다. 다운로드와 복사에는 전체 ${lines.length}줄이 들어 있습니다.`
+        : r.text;
+      card.appendChild(pre);
+    }
+    box.appendChild(card);
+  });
+  const ok = results.filter(r => !r.error).length;
+  $("bar").hidden = !results.length;
+  $("empty").hidden = !!results.length;
+  $("summary").textContent = `${results.length}개 파일 중 ${ok}개 변환됨`;
+  $("dlAll").disabled = !ok;
+}
+
+const drop = $("drop"), input = $("file");
+input.addEventListener("change", () => { handleFiles([...input.files]); input.value = ""; });
+["dragenter", "dragover"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", e => handleFiles([...e.dataTransfer.files].filter(f => /\.(json|lean)$/i.test(f.name))));
+$("clear").onclick = () => { results.length = 0; render(); };
+$("dlAll").onclick = () => {
+  const list = results.filter(r => !r.error);
+  list.forEach((r, i) => setTimeout(() => download(r.name, r.text, r.mime), i * 350));   // 브라우저가 연속 다운로드를 막지 않도록 간격을 둠
+};
+render();
+</script>
+</body>
+</html>
