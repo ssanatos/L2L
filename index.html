@@ -87,6 +87,7 @@ pre{margin:0;background:var(--code-bg);color:var(--code-ink);font:400 .8125rem/1
       <tr><td>모든 L 은 R</td><td><code>∀ x : Obj, «L» x → «R» x</code></td></tr>
       <tr><td>부정(<code>polarity: neg</code>)</td><td><code>¬</code></td></tr>
       <tr><td>어떤 L 은 R</td><td><code>∃ x : Obj, «L» x ∧ «R» x</code></td></tr>
+      <tr><td>사실 그룹끼리 P 와 ¬P 가 함께 있을 때</td><td>axiom 이 모순이면 어떤 정리든 증명되므로, Lean 파일 머리에 경고 주석을 달고 화면에 「모순 주의」를 표시</td></tr>
       <tr><td>조건 행(<code>cond</code>)</td><td><code>(A) → (B)</code></td></tr>
       <tr><td>선언 행(<code>disj</code>)</td><td><code>(A) ∨ (B)</code> — 같은 주어의 모든/어떤 선언은 <code>∀ x, L x → (R1 x ∨ R2 x)</code>, <code>∃ x, L x ∧ (R1 x ∨ R2 x)</code></td></tr>
       <tr><td>관계(<code>rel</code>, 동사)</td><td><code>«동사» «@L» «@R»</code></td></tr>
@@ -108,8 +109,17 @@ pre{margin:0;background:var(--code-bg);color:var(--code-ink);font:400 .8125rem/1
       <tr><td>가정 <code>P → ¬Q</code>, <code>Q</code> ⊢ <code>¬P</code> (또는 <code>P → Q</code>, <code>¬Q</code> ⊢ <code>¬P</code>)</td><td>3행 논증 그룹 「후건부정」</td></tr>
       <tr><td>가정이 3개 이상인 사슬</td><td>단계별 그룹 여러 개 — 앞 단계의 결론이 다음 단계의 「중간 도출」 전제</td></tr>
       <tr><td>가정 없는 <code>A ∧ ¬B …</code> (반례 모형)</td><td>연언의 각 항을 <code>사실</code> 그룹으로</td></tr>
+      <tr><td><code>structure</code> + <code>def 모형 : 구조체 where 필드 := True/False</code></td><td>모형 값으로 읽음. <code>모형.필드</code>는 개체=모형, 술어=필드</td></tr>
+      <tr><td><code>¬ (A → B)</code> (모형이 주는 반례)</td><td>모형 값에서 A 참·B 거짓임을 확인한 뒤, 관련 원자의 모형 값을 <code>사실</code> 그룹으로 (불성립 사실은 <code>src</code>에 기록)</td></tr>
+      <tr><td><code>(w : 구조체)</code> 변수와 <code>def 이름 (w : 구조체) : Prop</code></td><td>정의를 본문으로 펼쳐서 처리 (필드는 구조체 이름으로 표시)</td></tr>
+      <tr><td><code>P → (Q ∧ R)</code>, 결론 <code>Q ∧ R</code></td><td>조건 행은 원자→원자만 가능하므로 <code>P → Q</code>, <code>P → R</code>로 분해해 각각 그룹으로</td></tr>
+      <tr><td><code>inductive</code> 타입 + <code>def P : T → Prop | .a => True | _ => False</code> (또는 <code>match</code>·<code>fun _ => True</code>)</td><td>모든 인자 조합을 계산한 유한 모형 표. 1항은 개체 행, 2항 이상은 관계(<code>rel</code>) 행으로 <code>사실</code> 그룹 (불성립은 <code>polarity: neg</code>)</td></tr>
+      <tr><td><code>theorem : P .a</code>, <code>¬ R .a .b</code> 등 표의 값을 말하는 정리</td><td>표와 값이 일치하는지 확인만 하고, 이미 표에 있으므로 그룹을 따로 만들지 않음</td></tr>
+      <tr><td><code>List ArgumentLayerRecord</code> (명시 전제·연결 전제 후보·보강 제안·결론)</td><td>층별로 「○○ 논증의 명시된 전제이다 / 연결 전제 후보이다 / 보강 제안이다 / 결론이다」 사실 그룹</td></tr>
+      <tr><td><code>List ArgumentAudit</code> 기록의 <code>id</code>·<code>notes</code></td><td><code>사실</code> 그룹 (개체=id, 술어=notes), 평가 상태는 <code>src</code>에</td></tr>
+      <tr><td>전제 DB·<code>argumentPremiseLinks</code>·<code>legacyAuditLinks</code></td><td>「전제 ← 논증」·「감사 기록 ↔ 논증」 연결을 <code>사실</code> 그룹으로</td></tr>
     </table>
-    <p>정리의 가정과 결론만 읽고 <code>by</code> 뒤의 증명은 읽지 않으므로, 임의의 Lean 코드가 아니라 위와 같은 명제논리 정리만 변환됩니다. 건너뛰는 경우: 실수 연산(ℝ), 구조체 변수·정의 호출, <code>False</code> 결론, <code>¬(A→B)</code>·<code>¬(∧)</code>·<code>∧</code> 결론, 3항 이상 선언, 중첩 조건·연언이 든 가정. 건너뛴 정리와 이유는 결과 카드의 목록에 표시됩니다.</p>
+    <p>정리의 가정과 결론만 읽고 <code>by</code> 뒤의 증명은 읽지 않으므로, 임의의 Lean 코드가 아니라 위와 같은 명제논리 정리만 변환됩니다. 건너뛰는 경우: <code>∀</code>·<code>∃</code> 양화가 든 식, 실수·자연수 변수(ℝ, Nat), 암시적 타입 변수({W : Type}), 펼칠 수 없는 정의 호출, 명제 변수가 아닌 이름, <code>True</code>/<code>False</code> 결론, <code>¬(A→B)</code>·<code>¬(∧)</code>·<code>∧</code> 결론, 3항 이상 선언, 중첩 조건·연언이 든 가정. 건너뛴 정리와 이유는 결과 카드의 목록에 표시됩니다.</p>
   </details>
 </main>
 
@@ -226,7 +236,17 @@ function convert(d, moduleName) {
     return { i: i + 1, g, props };
   });
   const { render, relName } = makeRenderer(preds);
-  const st = { fact: 0, thm: 0, sorry: 0, claim: 0, skipped: 0, anaph: 0 };
+  const st = { fact: 0, thm: 0, sorry: 0, claim: 0, skipped: 0, anaph: 0, contra: 0 };
+  // 사실(axiom) 끼리 P 와 ¬P 가 함께 있으면 공리계가 모순이라 어떤 정리든 증명된다 → 미리 찾아 경고
+  const NEGPOS = { atom: 3, all: 3, some: 3, rel: 4 }, seenF = new Map(), contra = [];
+  for (const { i, props } of items) {
+    const p = props[0];
+    if (!(p && !props[1] && !props[2] && NEGPOS[p[0]] !== undefined)) continue;
+    const k = NEGPOS[p[0]], q = p.slice(); q[k] = false;
+    const key = render(q), prev = seenF.get(key);
+    if (prev && prev.neg !== p[k]) contra.push([prev.i, i, key]); else if (!prev) seenF.set(key, { i, neg: p[k] });
+  }
+  st.contra = contra.length;
   const ns = esc(moduleName);
   const out = [];
   out.push(`/-! # ${cm(moduleName)}
@@ -240,6 +260,12 @@ function convert(d, moduleName) {
 - 증명이 \`sorry\` 인 정리는 형식 논증이 안 맞아 중간 다리 명제가 필요한 곳 -/
 `);
   out.push("set_option autoImplicit false\n");
+  if (contra.length) {
+    const pad = n => String(n).padStart(3, "0");
+    out.push("/- 경고: 사실(axiom) 사이에 서로 모순되는 쌍이 있습니다. axiom 이 모순이면 어떤 정리든 증명되므로 먼저 확인하세요.\n"
+      + contra.slice(0, 50).map(([a, b, k]) => `  - [${pad(a)}] 과 [${pad(b)}] : ${cm(k)}`).join("\n")
+      + (contra.length > 50 ? `\n  … 외 ${contra.length - 50}쌍` : "") + " -/\n");
+  }
   out.push(`namespace «${ns}»\n`);
   out.push("axiom Obj : Type\n");
   if (preds.size) { out.push("-- 술어(집합)"); preds.forEach(k => out.push(`axiom «${esc(k)}» : Obj → Prop`)); out.push(""); }
@@ -337,7 +363,7 @@ function tokenize(s) {
 }
 
 class ExprParser {
-  constructor(toks) { this.t = toks; this.i = 0; }
+  constructor(toks, env, depth) { this.t = toks; this.i = 0; this.env = env || null; this.depth = depth || 0; }
   peek() { return this.i < this.t.length ? this.t[this.i] : null; }
   eat(x) {
     const v = this.peek();
@@ -356,11 +382,39 @@ class ExprParser {
     const v = this.eat();
     if (!/^[A-Za-z_]/.test(v)) throw new Unsupported(`지원하지 않는 기호 '${v}' (산술·비교·구조체 등)`);
     if (v === "True" || v === "False") return ["const", v];
+    if (this.env && this.env.tables) {                         // 유한 모형 표(술어·관계)의 적용: P .a  /  R .a .b
+      const tb = resolveTable(v, this.env);
+      if (tb) {
+        const args = [];
+        for (let k = 0; k < tb.doms.length; k++) {
+          let a = this.eat();
+          if (a === ".") a = this.eat();
+          else if (this.env.ctorConsts && this.env.ctorConsts.has(a)) a = this.env.ctorConsts.get(a);
+          else if (a.includes(".")) a = a.slice(a.lastIndexOf(".") + 1);
+          if (!tb.ctors[k].includes(a)) throw new Unsupported(`${v} 의 인자 ${a} 가 ${tb.doms[k]} 의 값이 아님`);
+          args.push(a);
+        }
+        return ["app", tb, args];
+      }
+    }
+    if (this.env && this.env.defs && this.env.defs.has(v)) {   // Prop 값을 돌려주는 정의: 본문으로 펼친다
+      const d = this.env.defs.get(v), arg = this.eat();
+      if (!/^[A-Za-z_]/.test(arg) || this.depth > 5) throw new Unsupported(`정의 ${v} 를 펼치지 못함`);
+      const toks = tokenize(d.body).map(x => x === d.param ? arg : x.startsWith(d.param + ".") ? arg + x.slice(d.param.length) : x);
+      const sub = new ExprParser(toks, this.env, this.depth + 1), e = sub.imp();
+      if (sub.peek() !== null) throw new Unsupported(`정의 ${v} 본문 해석 실패`);
+      return e;
+    }
     return ["lit", v, false];
   }
 }
-function parseExpr(s) {
-  const p = new ExprParser(tokenize(s));
+function resolveTable(name, env) {
+  const c = env.tables.get(name);
+  if (!c || !c.length) return null;
+  return c.find(x => x.ns === env.ns) || (c.length === 1 ? c[0] : null);
+}
+function parseExpr(s, env) {
+  const p = new ExprParser(tokenize(s), env);
   const e = p.imp();
   if (p.peek() !== null) throw new Unsupported("정의 호출(함수 적용)이 들어 있어 펼쳐야 함 — 변환하지 않음");
   return e;
@@ -369,6 +423,7 @@ function show(e) {
   switch (e[0]) {
     case "lit":   return (e[2] ? "¬ " : "") + e[1];
     case "const": return e[1];
+    case "app":   return `${e[1].name} ${e[2].join(" ")}`;
     case "not":   return "¬(" + show(e[1]) + ")";
     default: return `(${show(e[1])} ${{ imp: "→", and: "∧", or: "∨" }[e[0]]} ${show(e[2])})`;
   }
@@ -384,7 +439,8 @@ function splitBinders(body) {
       let d = 0, j = i;
       while (j < n) { d += (body[j] === "(") - (body[j] === ")"); j++; if (d === 0) break; }
       binders.push(body.slice(i + 1, j - 1)); i = j;
-    } else if (c === ":") return [binders, body.slice(i + 1).trim()];
+    } else if (c === "{" || c === "[") throw new Unsupported("암시적 타입 변수({W : Type} 등)가 있는 일반 정리 — 변환하지 않음");
+    else if (c === ":") return [binders, body.slice(i + 1).trim()];
     else throw new Unsupported("선언부 해석 실패");
   }
   throw new Unsupported("결론(: …)을 찾지 못함");
@@ -412,54 +468,178 @@ function parseLeanFile(raw) {
   const vars_ = [];
   for (const m of text.matchAll(/^variable\b([\s\S]*?)(?=\n\s*\n)/gm))
     for (const g of m[1].matchAll(/\(([^():]+):\s*Prop\s*\)/g)) vars_.push(...g[1].trim().split(/\s+/));
+  const nsEv = [...text.matchAll(/^(namespace|end)\s+(\S+)/gm)].map(m => ({ pos: m.index, kind: m[1], name: m[2] }));
+  const nsAt = pos => {
+    const st = [];
+    for (const e of nsEv) {
+      if (e.pos >= pos) break;
+      if (e.kind === "namespace") st.push(e.name); else { const i = st.lastIndexOf(e.name); if (i >= 0) st.length = i; }
+    }
+    return st.join(".");
+  };
   const thms = [];
-  for (const m of text.matchAll(/^theorem\s+(\w+)\s*([\s\S]*?):=\s*by/gm))
-    thms.push({ name: m[1], body: m[2], doc: docBefore(text, m.index) });
-  return { vars_, thms };
+  for (const m of text.matchAll(/^theorem\s+(\w+)\s*([\s\S]*?):=/gm))
+    thms.push({ name: m[1], body: m[2], doc: docBefore(text, m.index), ns: nsAt(m.index) });
+  const structs = new Set([...text.matchAll(/^structure\s+(\w+)\s+where/gm)].map(m => m[1]));
+  const models = new Map();                                    // def 모형 : 구조체 where 필드 := True/False
+  for (const m of text.matchAll(/^def\s+(\w+)\s*:\s*(\w+)\s+where\s*\n((?:[ \t]+\w+\s*:=\s*(?:True|False)[ \t]*\n?)+)/gm)) {
+    const vals = {};
+    for (const f of m[3].matchAll(/(\w+)\s*:=\s*(True|False)/g)) vals[f[1]] = f[2] === "True";
+    models.set(m[1], { struct: m[2], vals });
+  }
+  const defs = new Map();                                      // def 이름 (x : 구조체) : Prop := 식
+  for (const m of text.matchAll(/^def\s+(\w+)\s*\(\s*(\w+)\s*:\s*(\w+)\s*\)\s*:\s*Prop\s*:=\s*\n?([\s\S]*?)(?=\n\s*\n|\n(?:theorem|def|structure|inductive|namespace|end)\b|(?![\s\S]))/gm))
+    if (structs.has(m[3])) defs.set(m[1], { param: m[2], body: m[4] });
+  const propConsts = new Set([...text.matchAll(/^def\s+(\w+)\s*:\s*Prop\b/gm)].map(m => m[1]));
+  const inds = new Map();                                      // inductive 타입 → 생성자 목록
+  for (const m of text.matchAll(/^inductive\s+(\w+)(?:\s+where)?[ \t]*\n((?:[ \t]*\|[^\n]*\n?)+)/gm))
+    inds.set(m[1], [...m[2].matchAll(/\|\s*(\w+)/g)].map(x => x[1]));
+  const tables = new Map();                                    // 이름 → [표...]  (술어·관계의 유한 모형 표)
+  for (const tb of parseTables(text, inds, nsAt)) { if (!tables.has(tb.name)) tables.set(tb.name, []); tables.get(tb.name).push(tb); }
+  const ctorConsts = new Map();                                // def 상수 : 귀납형 := .생성자
+  for (const m of text.matchAll(/^def\s+(\w+)\s*:\s*(\w+)\s*:=\s*\.?(\w+)[ \t]*$/gm))
+    if (inds.has(m[2]) && inds.get(m[2]).includes(m[3])) ctorConsts.set(m[1], m[3]);
+  return { text, vars_, thms, structs, models, defs, propConsts, inds, tables, ctorConsts };
+}
+
+/** def 술어 : T → Prop | .a => True | _ => False  꼴(상수 정의·match 포함)을 모든 인자 조합의 참/거짓 표로 계산 */
+function parseTables(text, inds, nsAt) {
+  const out = [];
+  const chunkRe = /^def\s+(\w+)\b([\s\S]*?)(?=\n\s*\n|\n(?:theorem|def|inductive|structure|namespace|end|#)\b|(?![\s\S]))/gm;
+  for (const m of text.matchAll(chunkRe)) {
+    let rest = m[2].replace(/--[^\n]*/g, "");
+    const doms = [], pnames = [];
+    for (let pm; (pm = /^\s*\(\s*([^():]+?)\s*:\s*(\w+)\s*\)/.exec(rest)); ) {
+      pm[1].trim().split(/\s+/).forEach(n => { doms.push(pm[2]); pnames.push(n.replace(/^_/, "")); });
+      rest = rest.slice(pm[0].length);
+    }
+    let body, m1, m2;
+    if ((m1 = /^\s*:\s*Prop\s*:=\s*([\s\S]*)$/.exec(rest))) body = m1[1].trim();
+    else if ((m2 = /^\s*:\s*([\w\s→]*?)→\s*Prop\s*(?::=)?\s*([\s\S]*)$/.exec(rest))) {
+      if (doms.length) continue;
+      m2[1].split("→").map(s => s.trim()).filter(Boolean).forEach(s => doms.push(s));
+      body = m2[2].trim();
+    } else continue;
+    if (!doms.length || !doms.every(d => inds.has(d))) continue;
+    const ctors = doms.map(d => inds.get(d));
+    if (ctors.reduce((p, c) => p * c.length, 1) > 64) continue;
+    let rows = null, constVal = null, mm;
+    if (/^(True|False)$/.test(body)) constVal = body === "True";
+    else if ((mm = /^fun\s+[_\w\s]+=>\s*(True|False)$/.exec(body))) constVal = mm[1] === "True";
+    else {
+      const rb = (mm = /^match\b[^\n]*\bwith\s*\n([\s\S]*)$/.exec(body)) ? mm[1] : (body.startsWith("|") ? body : null);
+      if (rb === null) continue;
+      rows = [];
+      for (const ln of rb.split("\n").map(s => s.trim()).filter(Boolean)) {
+        const rm = /^\|\s*([^=]+?)\s*=>\s*(True|False)$/.exec(ln);
+        if (!rm) { rows = null; break; }
+        const pats = rm[1].split(",").map(s => s.trim().replace(/^.*\./, ""));
+        if (pats.length !== doms.length) { rows = null; break; }
+        rows.push([pats, rm[2] === "True"]);
+      }
+      if (!rows) continue;
+    }
+    const vals = [];
+    let okAll = true;
+    const walk = (k, args) => {
+      if (k === doms.length) {
+        let v = constVal;
+        if (rows) { const r = rows.find(([ps]) => ps.every((p, i) => p === "_" || p === args[i])); if (!r) { okAll = false; return; } v = r[1]; }
+        vals.push({ args: args.slice(), v }); return;
+      }
+      for (const c of ctors[k]) walk(k + 1, args.concat(c));
+    };
+    walk(0, []);
+    if (okAll) out.push({ ns: nsAt(m.index), name: m[1], doms, ctors, vals, pnames: pnames.length === doms.length ? pnames : [] });
+  }
+  return out;
 }
 
 const comp = l => ["lit", l[1], !l[2]];
 const litKey = l => l[1] + "|" + (l[2] ? 1 : 0);
+const isConjOfLits = e => flat(e, "and").every(p => p[0] === "lit");
+const dedent = s => s.replace(/\s+/g, " ").trim();
 
-function analyse(vars_, t) {
+function renameLits(e, map) {          // w.field → 구조체이름.field (화면용 이름)
+  switch (e[0]) {
+    case "lit": { const i = e[1].indexOf("."); return i > 0 && map.has(e[1].slice(0, i)) ? ["lit", map.get(e[1].slice(0, i)) + e[1].slice(i), e[2]] : e; }
+    case "not": return ["not", renameLits(e[1], map)];
+    case "imp": case "and": case "or": return [e[0], renameLits(e[1], map), renameLits(e[2], map)];
+    default: return e;
+  }
+}
+const litsOf = e => e[0] === "lit" ? [e] : (e[0] === "const" || e[0] === "app" ? [] : e[0] === "not" ? litsOf(e[1]) : litsOf(e[1]).concat(litsOf(e[2])));
+function modelVal(name, models) {
+  const i = name.indexOf(".");
+  const m = i > 0 ? models.get(name.slice(0, i)) : null;
+  if (!m || !(name.slice(i + 1) in m.vals)) throw new Unsupported(`모형 값을 찾을 수 없음: ${name}`);
+  return m.vals[name.slice(i + 1)];
+}
+const tableVal = (tb, args) => tb.vals.find(x => x.args.every((a, i) => a === args[i])).v;
+function evalProp(e, models) {
+  switch (e[0]) {
+    case "const": return e[1] === "True";
+    case "app": return tableVal(e[1], e[2]);
+    case "lit": return modelVal(e[1], models) !== e[2];
+    case "not": return !evalProp(e[1], models);
+    case "and": return evalProp(e[1], models) && evalProp(e[2], models);
+    case "or":  return evalProp(e[1], models) || evalProp(e[2], models);
+    case "imp": return !evalProp(e[1], models) || evalProp(e[2], models);
+  }
+}
+
+function analyse(ctx, t) {
+  const env = { defs: ctx.defs, tables: ctx.tables, ns: t.ns, ctorConsts: ctx.ctorConsts };
   const [binders, goalS] = splitBinders(t.body);
-  const atoms = new Set(vars_), hyps = [];
+  const atoms = new Set(ctx.vars_), hyps = [], structVars = new Map();
   for (const b of binders) {
     const k = b.indexOf(":");
     const names = (k < 0 ? b : b.slice(0, k)).trim().split(/\s+/).filter(Boolean);
     const typ = (k < 0 ? "" : b.slice(k + 1)).replace(/\s+/g, " ").trim();
     if (typ === "Prop") { names.forEach(n => atoms.add(n)); continue; }
-    if (["ℝ", "ℕ", "ℤ"].includes(typ)) throw new Unsupported(`실수·수 변수(${typ}) 사용 — 명제 형식이 아님`);
+    if (ctx.structs.has(typ)) { names.forEach(n => structVars.set(n, typ)); continue; }   // (w : 모형구조체)
+    if (/^[^\s()¬∧∨→.:]+$/.test(typ) && !atoms.has(typ) && !ctx.propConsts.has(typ))
+      throw new Unsupported(`명제가 아닌 변수(${names.join(" ")} : ${typ}) 사용 — 변환하지 않음`);
     if (names.length !== 1) throw new Unsupported("가정 선언 해석 실패");
-    if (/^[A-Za-z_]\w*$/.test(typ) && !atoms.has(typ))
-      throw new Unsupported(`구조체 변수(${names[0]} : ${typ}) 사용 — 필드 값에 대한 증명은 변환하지 않음`);
-    hyps.push([names[0], parseExpr(typ), typ]);
+    hyps.push([names[0], parseExpr(typ, env), typ]);
   }
-  const goal = parseExpr(goalS.replace(/\s+/g, " "));
+  let goal = parseExpr(goalS.replace(/\s+/g, " "), env);
+  if (structVars.size) {
+    goal = renameLits(goal, structVars);
+    hyps.forEach(h => { h[1] = renameLits(h[1], structVars); });
+  }
+  const known = n => atoms.has(n) || ctx.propConsts.has(n) || (n.includes(".") && (ctx.models.has(n.split(".")[0]) || ctx.structs.has(n.split(".")[0]) || structVars.has(n.split(".")[0])));
+  for (const e of [goal, ...hyps.map(h => h[1])])
+    for (const l of litsOf(e)) if (!known(l[1])) throw new Unsupported(`명제 변수·상수가 아닌 이름(${l[1]}) 사용 — 변환하지 않음`);
   return { atoms, hyps, goal };
 }
 
 function whyNot(hyps, goal) {
   if (goal[0] === "const") return `결론이 ${goal[1]} (모순) — 게시판 행으로 표현 불가`;
-  if (goal[0] === "and") return "결론이 연언(∧) — 가정에서 도출하는 연언 도입은 3행 형식에 안 맞음";
+  if (goal[0] === "and" && !isConjOfLits(goal)) return "결론이 복합 연언(∧) — 지원하지 않음";
   if (goal[0] === "or" && flat(goal, "or").length > 2) return "결론이 3항 선언(∨) — 선언 행은 2절까지";
   if (["not", "imp", "or"].includes(goal[0])) return `결론이 복합식 ${show(goal)} — 지원하지 않음`;
   for (const [n, h] of hyps)
-    if (h[0] === "imp" && (h[1][0] !== "lit" || h[2][0] !== "lit"))
-      return `가정 ${n} 이(가) 중첩 조건·연언·선언 포함 (${show(h)}) — 조건 행은 원자→원자만`;
+    if (h[0] === "imp" && (h[1][0] !== "lit" || !isConjOfLits(h[2])))
+      return `가정 ${n} 이(가) 중첩 조건·연언 전건·선언 포함 (${show(h)}) — 조건 행은 원자→원자만`;
   return "가정만으로는 전건긍정·후건부정 단계로 결론을 도출하지 못함";
 }
 
-/** 전건긍정/후건부정을 반복 적용해 goal 을 도출. 실패 null, 가정 그대로면 []. */
-function derive(hyps, goal) {
+/** 전건긍정/후건부정을 반복 적용해 goals(원자 목록)를 도출. 실패 null, 모두 가정 그대로면 []. */
+function derive(hyps, goals) {
   const facts = new Map(), rules = [];
   for (const [n, h, typ] of hyps) {
     if (h[0] === "lit") facts.set(litKey(h), ["hyp", n, typ]);
-    else if (h[0] === "imp" && h[1][0] === "lit" && h[2][0] === "lit") rules.push([n, h[1], h[2], typ]);
+    else if (h[0] === "and" && isConjOfLits(h)) flat(h, "and").forEach(p => facts.set(litKey(p), ["hyp", n, typ]));
+    else if (h[0] === "imp" && h[1][0] === "lit" && isConjOfLits(h[2])) {
+      const cs = flat(h[2], "and");
+      cs.forEach(c => rules.push([n, h[1], c, cs.length > 1 ? `${typ}  (분해: ${show(["imp", h[1], c])})` : typ]));
+    }
   }
+  const done = () => goals.every(g => facts.has(litKey(g)));
   const steps = [];
   let changed = true;
-  while (changed && !facts.has(litKey(goal))) {
+  while (changed && !done()) {
     changed = false;
     for (const [n, A, B, typ] of rules) {
       const cand = [];
@@ -474,30 +654,69 @@ function derive(hyps, goal) {
       }
     }
   }
-  if (!facts.has(litKey(goal))) return null;
-  if (facts.get(litKey(goal))[0] === "hyp") return [];
-  const need = new Set(), stack = [litKey(goal)];
+  if (!done()) return null;
+  const need = new Set(), stack = goals.map(litKey);
   while (stack.length) {
     const src = facts.get(stack.pop());
     if (src[0] === "derived" && !need.has(src[1])) { need.add(src[1]); stack.push(litKey(steps[src[1]].fact)); }
   }
+  if (!need.size) return [];
   return { steps: [...need].sort((a, b) => a - b).map(i => [i, steps[i]]), facts };
 }
 
-function leanGroups(fname, t, vars_) {
-  const { hyps, goal } = analyse(vars_, t);
+function leanGroups(fname, t, ctx) {
+  const { hyps, goal } = analyse(ctx, t);
   const name = t.name, doc = t.doc;
   const note = `Lean: theorem ${name} (${fname})` + (doc ? ` — ${doc}` : "");
+  const factGroup = (lit, src) => ({
+    chapter: `사실 · 반례 모형 · ${name}`, kind: "사실", mode: "deduct",
+    rows: [rowSimple(lit), rowEmpty(), rowEmpty()], src, conv: "Lean 변환" });
 
-  if (!hyps.length && (goal[0] === "lit" || goal[0] === "and")) {       // 가정 없는 연언 = 반례 모형 사실
-    const parts = flat(goal, "and");
-    if (parts.every(p => p[0] === "lit"))
-      return parts.map(p => ({
-        chapter: `사실 · 반례 모형 · ${name}`, kind: "사실", mode: "deduct",
-        rows: [rowSimple(p), rowEmpty(), rowEmpty()], src: `${show(p)}  [${note}]`, conv: "Lean 변환" }));
+  const appish = p => p[0] === "app" || (p[0] === "not" && p[1][0] === "app");
+  if (!hyps.length && flat(goal, "and").some(appish)) {                                  // 모형 표의 값을 말하는 정리
+    const lits = [];
+    for (const p of flat(goal, "and")) {
+      if (p[0] === "lit") { lits.push(p); continue; }
+      if (!appish(p)) throw new Unsupported("모형 표 적용과 다른 형태가 섞여 있음");
+      const a = p[0] === "app" ? p : p[1];
+      if (tableVal(a[1], a[2]) !== (p[0] === "app")) throw new Unsupported("모형 표의 값과 정리 내용이 일치하지 않음");
+    }
+    return lits.map(l => { const g = factGroup(l, `${show(l)}  [모형에서 성립; ${note}]`); g.chapter = `사실 · 모형 · ${name}`; return g; });
   }
-  if (goal[0] !== "lit") throw new Unsupported(whyNot(hyps, goal));
-  const res = derive(hyps, goal);
+  if (!hyps.length && (goal[0] === "lit" || goal[0] === "and") && isConjOfLits(goal))     // 가정 없는 연언 = 모형 사실
+    return flat(goal, "and").map(p => factGroup(p, `${show(p)}  [${note}]`));
+
+  if (!hyps.length && goal[0] === "not" && goal[1][0] === "imp") {                        // ¬(A → B) : 모형이 주는 반례
+    const [, A, B] = goal[1];
+    if (!(evalProp(A, ctx.models) && !evalProp(B, ctx.models)))
+      throw new Unsupported("모형 값에서 전제는 참·결론은 거짓이 되지 않아 반례로 확인되지 않음");
+    const seen = new Set(), out = [];
+    for (const l of litsOf(goal[1])) {
+      if (seen.has(l[1])) continue;
+      seen.add(l[1]);
+      const fact = ["lit", l[1], !modelVal(l[1], ctx.models)];
+      out.push(factGroup(fact, `${show(fact)}  [반례 모형 — ${show(goal[1])} 이(가) 성립하지 않음; ${note}]`));
+    }
+    return out;
+  }
+
+  if (!hyps.length && goal[0] === "imp") {                                                // 모형에서 성립하는 조건문 → 모형 값 사실
+    if (!evalProp(goal, ctx.models)) throw new Unsupported("모형 값에서 조건문이 성립하지 않음");
+    const seen = new Set(), out = [];
+    for (const l of litsOf(goal)) {
+      if (seen.has(l[1])) continue;
+      seen.add(l[1]);
+      const fact = ["lit", l[1], !modelVal(l[1], ctx.models)];
+      const g = factGroup(fact, `${show(fact)}  [모형 값 — ${show(goal)} 이(가) 성립함; ${note}]`);
+      g.chapter = `사실 · 모형 · ${name}`;
+      out.push(g);
+    }
+    return out;
+  }
+
+  const goals = goal[0] === "lit" ? [goal] : (goal[0] === "and" && isConjOfLits(goal) ? flat(goal, "and") : null);
+  if (!goals) throw new Unsupported(whyNot(hyps, goal));
+  const res = derive(hyps, goals);
   if (res === null) throw new Unsupported(whyNot(hyps, goal));
   if (Array.isArray(res)) throw new Unsupported("결론이 가정 그대로 — 도출 단계 없음");
   const { steps, facts } = res, total = steps.length;
@@ -518,18 +737,110 @@ function leanGroups(fname, t, vars_) {
   });
 }
 
+/* ---- 데이터 정의(감사 기록·전제 연결) ---- */
+const SIDE_KO = { theistic: "유신론", atheistic: "무신론", comparative: "비교", shared: "공통" };
+const unq = s => s.replace(/^"|"$/g, "").replace(/\\"/g, '"');
+const bare = s => s.replace(/^\./, "");
+
+function auditGroups(text, fname) {
+  const out = [];
+  for (const m of text.matchAll(/^def\s+(\w+)\s*:\s*List ArgumentAudit\s*:=\s*\[([\s\S]*?)\n\s*\]/gm)) {
+    for (const r of m[2].matchAll(/\{([^{}]*)\}/g)) {
+      const f = {};
+      for (const kv of r[1].matchAll(/(\w+)\s*:=\s*("(?:[^"\\]|\\.)*"|\S+)/g)) f[kv[1]] = kv[2];
+      if (!f.id || !f.notes) continue;
+      const id = unq(f.id), notes = unq(f.notes).replace(/\.$/, "");
+      const side = bare(f.side || "");
+      out.push({
+        chapter: `감사 기록 · ${id} (모듈 ${f.moduleNumber} · ${SIDE_KO[side] || side})`, kind: "사실", mode: "deduct",
+        rows: [{ form: "simple", clauses: [mkClause("prop", "개체", id, notes, false)] }, rowEmpty(), rowEmpty()],
+        src: `validity=${bare(f.validity || "")} · premise=${bare(f.premise || "")} · bridge=${bare(f.bridge || "")} · `
+           + `countermodel=${f.countermodelFound} · severity=${bare(f.severity || "")}  [Lean: ${m[1]} (${fname})]`,
+        conv: "Lean 변환" });
+    }
+  }
+  return out;
+}
+
+function linkGroups(text, fname) {
+  const block = re => (re.exec(text) || [""])[0];
+  const pairs = (blk) => Object.fromEntries([...blk.matchAll(/\|\s*\.(\w+)\s*=>\s*("(?:[^"\\]|\\.)*"|\.\w+)/g)].map(m => [m[1], m[2].startsWith('"') ? unq(m[2]) : bare(m[2])]));
+  const pLabel = pairs(block(/^def\s+premiseLabel\b[\s\S]*?(?=\n\s*\n|(?![\s\S]))/m));
+  const aLabel = pairs(block(/^def\s+argumentLabel\b[\s\S]*?(?=\n\s*\n|(?![\s\S]))/m));
+  const assess = pairs(block(/^def\s+assessmentFor\b[\s\S]*?(?=\n\s*\n|(?![\s\S]))/m));
+  const out = [];
+  const linkBlk = block(/^def\s+argumentPremiseLinks\b[\s\S]*?\n\s*\]/m);
+  for (const m of linkBlk.matchAll(/\{\s*argument\s*:=\s*\.(\w+)\s*,\s*premise\s*:=\s*\.(\w+)\s*\}/g)) {
+    const [, a, p] = m, al = aLabel[a] || a;
+    out.push({
+      chapter: `논증 구성 · ${al}`, kind: "사실", mode: "deduct",
+      rows: [{ form: "simple", clauses: [mkClause("prop", "개체", pLabel[p] || p, `${al} 의 전제이다`, false)] }, rowEmpty(), rowEmpty()],
+      src: `premise ${p}` + (assess[p] ? ` · 평가: ${assess[p]}` : "") + ` · 논증 ${a}  [Lean: argumentPremiseLinks (${fname})]`,
+      conv: "Lean 변환" });
+  }
+  const legBlk = block(/^def\s+legacyAuditLinks\b[\s\S]*?\n\s*\]/m);
+  for (const m of legBlk.matchAll(/\{\s*auditId\s*:=\s*"([^"]*)"\s*,\s*argument\s*:=\s*\.(\w+)\s*\}/g)) {
+    const al = aLabel[m[2]] || m[2];
+    out.push({
+      chapter: `논증 구성 · 감사 기록 연결`, kind: "사실", mode: "deduct",
+      rows: [{ form: "simple", clauses: [mkClause("prop", "개체", m[1], `${al} 논증과 연결된다`, false)] }, rowEmpty(), rowEmpty()],
+      src: `감사 기록 ${m[1]} ↔ 논증 ${m[2]}  [Lean: legacyAuditLinks (${fname})]`, conv: "Lean 변환" });
+  }
+  return out;
+}
+
+function layerGroups(text, fname) {
+  const out = [];
+  const LAYERS = [["statedPremises", "명시 전제", "의 명시된 전제이다"], ["bridgeCandidates", "연결 전제 후보", "의 연결 전제 후보이다"],
+                  ["repairProposals", "보강 제안", "의 보강 제안이다"]];
+  for (const m of text.matchAll(/^def\s+(\w+)\s*:\s*List ArgumentLayerRecord\s*:=\s*\[([\s\S]*?)\n\]/gm)) {
+    for (const r of m[2].matchAll(/\n  \{\n([\s\S]*?)\n  \}/g)) {
+      const body = r[1], str = k => { const x = new RegExp(k + '\\s*:=\\s*"((?:[^"\\\\]|\\\\.)*)"').exec(body); return x ? x[1] : ""; };
+      const list = k => { const x = new RegExp(k + "\\s*:=\\s*\\[([\\s\\S]*?)\\]").exec(body); return x ? [...x[1].matchAll(/"((?:[^"\\]|\\.)*)"/g)].map(y => y[1]) : []; };
+      const arg = str("argumentName"), audit = str("auditId"), side = (/side\s*:=\s*\.(\w+)/.exec(body) || [])[1] || "";
+      const mk = (text_, layerKo, suffix, layer) => out.push({
+        chapter: `논증 구성 · ${arg} · ${layerKo}`, kind: "사실", mode: "deduct",
+        rows: [{ form: "simple", clauses: [mkClause("prop", "개체", text_, `${arg} ${suffix}`, false)] }, rowEmpty(), rowEmpty()],
+        src: `layer=${layer} · audit ${audit} · side=${side}  [Lean: ${m[1]} (${fname})]`, conv: "Lean 변환" });
+      for (const [key, ko, suf] of LAYERS) list(key).forEach(s => mk(s, ko, suf, key));
+      if (str("conclusion")) mk(str("conclusion"), "결론", "의 결론이다", "conclusion");
+    }
+  }
+  return out;
+}
+
+function tableGroups(ctx, fname) {
+  const out = [];
+  for (const list of ctx.tables.values()) for (const tb of list) for (const { args, v } of tb.vals) {
+    const clause = tb.doms.length === 1
+      ? mkClause("prop", "개체", words(args[0]), words(tb.name), !v)
+      : { ...mkClause("rel", "개체", words(args[0]), words(args[1]), !v), rel: "custom", verb: words(tb.name) };
+    out.push({
+      chapter: `사실 · 유한 모형 · ${tb.ns ? tb.ns + " · " : ""}${tb.name}`, kind: "사실", mode: "deduct",
+      rows: [{ form: "simple", clauses: [clause] }, rowEmpty(), rowEmpty()],
+      src: `${v ? "" : "¬ "}${tb.name}(${args.map((a, i) => (tb.pnames[i] ? tb.pnames[i] + "=" : "") + a).join(", ")})  [Lean: def ${tb.name}${tb.ns ? " (" + tb.ns + ")" : ""} — 모형 표 계산값, 인자 순서는 Lean 정의 기준 (${fname})]`,
+      conv: "Lean 변환" });
+  }
+  return out;
+}
+
 function convertLean(raw, fname) {
-  const { vars_, thms } = parseLeanFile(raw);
+  const ctx = parseLeanFile(raw);
   const groups = [], rows = [];
-  for (const t of thms) {
-    try { const g = leanGroups(fname, t, vars_); groups.push(...g); rows.push([t.name, true, `그룹 ${g.length}개`]); }
+  for (const t of ctx.thms) {
+    try { const g = leanGroups(fname, t, ctx); groups.push(...g); rows.push([t.name, true, g.length ? `그룹 ${g.length}개` : "유한 모형 표에 이미 포함 (추가 그룹 없음)"]); }
     catch (e) { if (e instanceof Unsupported) rows.push([t.name, false, e.message]); else throw e; }
   }
   const ok = rows.filter(r => r[1]).length;
+  const audits = auditGroups(ctx.text, fname), links = linkGroups(ctx.text, fname);
+  const layers = layerGroups(ctx.text, fname), tabs = tableGroups(ctx, fname);
+  groups.push(...audits, ...links, ...layers, ...tabs);
+  const extra = (audits.length || links.length ? `, 감사 기록 ${audits.length}개, 전제 연결 ${links.length}개` : "")
+              + (layers.length ? `, 논증 구성 ${layers.length}개` : "") + (tabs.length ? `, 모형 표 사실 ${tabs.length}개` : "");
   return {
     doc: { type: "삼단논법-게시판", version: 4,
-           source: `${fname} · Lean 4 정리 → 명제 JSON 변환 (정리 ${thms.length}개 중 ${ok}개 변환)`, groups },
-    rows, total: thms.length, ok };
+           source: `${fname} · Lean 4 정리 → 명제 JSON 변환 (정리 ${ctx.thms.length}개 중 ${ok}개 변환${extra})`, groups },
+    rows, total: ctx.thms.length, ok, audits: audits.length, links: links.length, layers: layers.length, tables: tabs.length };
 }
 
 /* ---------- 화면 ---------- */
@@ -564,7 +875,8 @@ async function handleFiles(files) {
             ? "게시판 형식으로 변환할 수 있는 정리가 없습니다." : "theorem 선언을 찾지 못했습니다.", notes: skipped });
         } else {
           results.push({ dir: "lean2json", src: f.name, name: stemOf(f.name) + "_명제.json", mime: "application/json",
-            text: JSON.stringify(r.doc, null, 2), total: r.total, ok: r.ok, groups: r.doc.groups.length, notes: skipped });
+            text: JSON.stringify(r.doc, null, 2), total: r.total, ok: r.ok, groups: r.doc.groups.length, notes: skipped,
+            audits: r.audits, links: r.links, layers: r.layers, tables: r.tables });
         }
       }
     } catch (e) {
@@ -576,12 +888,15 @@ async function handleFiles(files) {
 
 function statsHtml(r) {
   if (r.dir === "lean2json")
-    return `정리 <b>${r.total}</b> · 변환 <b>${r.ok}</b>` + (r.notes.length ? ` · <span class="sorry">건너뜀 <b>${r.notes.length}</b></span>` : "") + ` · 그룹 <b>${r.groups}</b>`;
+    return `정리 <b>${r.total}</b> · 변환 <b>${r.ok}</b>` + (r.notes.length ? ` · <span class="sorry">건너뜀 <b>${r.notes.length}</b></span>` : "")
+      + (r.audits ? ` · 감사 기록 <b>${r.audits}</b>` : "") + (r.links ? ` · 전제 연결 <b>${r.links}</b>` : "")
+      + (r.layers ? ` · 논증 구성 <b>${r.layers}</b>` : "") + (r.tables ? ` · 모형 표 <b>${r.tables}</b>` : "") + ` · 그룹 <b>${r.groups}</b>`;
   const s = r.stats;
   return `그룹 <b>${r.total}</b> · 사실 <b>${s.fact}</b> · 정리 <b>${s.thm}</b>`
     + (s.sorry ? ` · <span class="sorry">sorry <b>${s.sorry}</b></span>` : "")
     + ` · 귀납 <b>${s.claim}</b>` + (s.skipped ? ` · 생략 <b>${s.skipped}</b>` : "")
-    + (s.anaph ? ` · <span class="sorry">결속 주의 <b>${s.anaph}</b></span>` : "");
+    + (s.anaph ? ` · <span class="sorry">결속 주의 <b>${s.anaph}</b></span>` : "")
+    + (s.contra ? ` · <span class="sorry">모순 주의 <b>${s.contra}</b></span>` : "");
 }
 
 function notesBlock(notes) {
